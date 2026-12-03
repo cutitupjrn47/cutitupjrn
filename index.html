@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUT IT UP J R N — Beats by Zapper Boy</title>
+<meta name="description" content="Official beats from Cut It Up Jaron (Zapper Boy). Stream previews, buy leases direct — no middleman.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-overlay"></div>
+  <div class="hero-inner">
+    <p class="hero-kicker">ZAPPER BOY</p>
+    <h1 class="hero-title">CUT IT UP <span>J R N</span></h1>
+    <p class="hero-sub">Rage / Hyperpop / Underground beats — straight from the source.</p>
+    <div class="hero-cta">
+      <a href="#beats" class="btn btn-gold">Listen</a>
+      <a href="#how" class="btn btn-ghost">How buying works</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="beats" class="section">
+    <h2>Beats</h2>
+    <p class="section-sub">Tap play to preview. Tap <strong>Buy</strong> on any beat to grab a license.</p>
+    <div id="track-list" class="track-list"></div>
+  </section>
+
+  <section id="licenses" class="section">
+    <h2>Licenses</h2>
+    <div class="license-grid">
+      <div class="license-card">
+        <h3>MP3 Lease</h3>
+        <p class="price" data-price="mp3">$29.99</p>
+        <ul>
+          <li>MP3 file, tagged preview removed</li>
+          <li>50,000 streams</li>
+          <li>1 music video</li>
+        </ul>
+      </div>
+      <div class="license-card featured">
+        <h3>WAV Lease</h3>
+        <p class="price" data-price="wav">$79.99</p>
+        <ul>
+          <li>WAV + MP3 files</li>
+          <li>150,000 streams</li>
+          <li>2 music videos</li>
+        </ul>
+      </div>
+      <div class="license-card">
+        <h3>Unlimited</h3>
+        <p class="price" data-price="unlimited">$199.99</p>
+        <ul>
+          <li>WAV + MP3 + stems</li>
+          <li>Unlimited streams</li>
+          <li>Unlimited videos</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <h2>How buying works</h2>
+    <ol class="steps">
+      <li><strong>Pick your beat &amp; license</strong> — hit Buy on any track.</li>
+      <li><strong>Pay with Cash App</strong> — put the <em>beat name + your email</em> in the payment note.</li>
+      <li><strong>Get your files</strong> — download links hit your inbox within 24 hours.</li>
+    </ol>
+    <p class="fine">Direct sales. No marketplace cut. Exclusives available on request — <a href="#contact">ask me</a>.</p>
+  </section>
+
+  <section id="contact" class="section">
+    <h2>Contact</h2>
+    <p>Exclusives, custom beats, collabs:</p>
+    <p class="contact-links">
+      <a id="contact-email" href="mailto:you@example.com">you@example.com</a>
+      <a id="contact-ig" href="https://instagram.com/yourhandle" target="_blank" rel="noopener">Instagram</a>
+    </p>
+  </section>
+</main>
+
+<footer>
+  <p>© 2026 CUT IT UP J R N — All rights reserved.</p>
+</footer>
+
+<!-- Sticky player bar -->
+<div id="player-bar" class="player-bar hidden">
+  <img id="pb-art" src="assets/hero.png" alt="cover">
+  <div class="pb-meta">
+    <p id="pb-title">—</p>
+    <p id="pb-time">0:00 / 0:00</p>
+  </div>
+  <div class="pb-controls">
+    <button id="pb-prev" aria-label="Previous">⏮</button>
+    <button id="pb-play" aria-label="Play/Pause">▶</button>
+    <button id="pb-next" aria-label="Next">⏭</button>
+  </div>
+  <input id="pb-seek" type="range" min="0" max="100" value="0" aria-label="Seek">
+  <button id="pb-buy" class="btn btn-gold btn-sm">Buy</button>
+</div>
+
+<!-- Buy modal -->
+<div id="buy-modal" class="modal hidden">
+  <div class="modal-card">
+    <button id="modal-close" class="modal-x" aria-label="Close">✕</button>
+    <h3 id="modal-track">Beat name</h3>
+    <label class="modal-label">License
+      <select id="modal-license">
+        <option value="mp3">MP3 Lease</option>
+        <option value="wav" selected>WAV Lease</option>
+        <option value="unlimited">Unlimited</option>
+      </select>
+    </label>
+    <p class="modal-price" id="modal-price">$79.99</p>
+    <div class="pay-buttons">
+      <a id="pay-paypal" class="btn btn-gold" href="#" target="_blank" rel="noopener">Pay with PayPal</a>
+      <a id="pay-cashapp" class="btn btn-green" href="#" target="_blank" rel="noopener">Pay with Cash App</a>
+    </div>
+    <p class="modal-note">Put the <strong>beat name + your email</strong> in the payment note so your files reach you within 24 hours.</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
