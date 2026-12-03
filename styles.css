@@ -24,7 +24,7 @@ a { color: var(--gold); }
   min-height: 78vh;
   display: flex; align-items: center; justify-content: center;
   text-align: center;
-  background: url("assets/hero.png") center/cover no-repeat #000;
+  background: url("assets/hero-bg.jpg") center/cover no-repeat #000;
 }
 .hero-overlay {
   position: absolute; inset: 0;
