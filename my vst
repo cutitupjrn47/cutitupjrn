@@ -1,0 +1,359 @@
+# ChopDeck — Windows Build Guide
+
+Build the ready-to-run `ChopDeck.exe` on your laptop (Windows 10/11,
+64-bit), then run it like any other app. Everything below runs on
+your machine — nothing here can be built from the cloud.
+
+Time: installs ~10 minutes; the first PyInstaller build ~2–5 minutes.
+
+---
+
+## 1. Install Python 3.11
+
+Download **Python 3.11** (64-bit) from https://www.python.org/downloads/
+— pick a 3.11.x release, **not** 3.12 or newer. (One dependency,
+pyrubberband, does not install on 3.12+.)
+
+On the very first installer screen, tick **"Add python.exe to PATH"**,
+then **Install Now**.
+
+Check it in PowerShell:
+
+```powershell
+python --version
+```
+
+You should see `Python 3.11.x`. If it says something else, or
+"not recognized", close and reopen PowerShell (or reinstall with the
+PATH box ticked).
+
+## 2. Install FFmpeg + Rubber Band (for clean stretching)
+
+**FFmpeg** — needed to read MP3/FLAC/OGG files:
+
+```powershell
+winget install Gyan.FFmpeg
+```
+
+**Rubber Band CLI** — the cleanest time-stretch / pitch-shift engine.
+The app works without it (it falls back to librosa), but it sounds
+better with it:
+
+- Download the Windows build from https://breakfastquay.com/rubberband/
+  (the `.zip` under "Download"), unzip it somewhere permanent like
+  `C:\tools\rubberband`, and add that folder to your PATH:
+  Start → "Edit the system environment variables" → Environment
+  Variables → Path → New → `C:\tools\rubberband` → OK.
+
+Check both in a fresh PowerShell:
+
+```powershell
+ffmpeg -version
+rubberband --help
+```
+
+If `rubberband` is not recognized, the PATH step above is the fix —
+close and reopen PowerShell after editing PATH.
+
+## 3. Get the source + install dependencies
+
+Unzip `chopdeck-source.zip` somewhere, e.g. `C:\dev\chopdeck`.
+Then:
+
+```powershell
+cd C:\dev\chopdeck
+pip install -r requirements.txt
+```
+
+This installs PySide6 (the UI), librosa + numpy + scipy (analysis),
+soundfile, and the PyInstaller build tool. First install takes a few
+minutes — librosa is a big package.
+
+## 4. Test-run from source (optional but recommended)
+
+```powershell
+python main.py
+```
+
+The app opens with an empty library. Click **＋ Add Folder**, point it
+at your master sample folder, and watch it index. Then press **SPIN**.
+If that works, the build below will work too.
+
+## 5. Build the .exe
+
+One command, from the same folder:
+
+```powershell
+pyinstaller chopdeck.spec
+```
+
+When it finishes, the app is here:
+
+```
+C:\dev\chopdeck\dist\ChopDeck\ChopDeck.exe
+```
+
+(The spec builds an **onedir** package: the `.exe` plus its support
+files in one folder. Keep the whole `ChopDeck` folder together — the
+`.exe` alone will not run without the files next to it.)
+
+**Make a desktop shortcut:** right-click `ChopDeck.exe` → Send to →
+Desktop (create shortcut). You can also pin it to the taskbar.
+
+## 6. First-run checklist
+
+1. Launch `ChopDeck.exe`. The first launch is slower (it unpacks) —
+   later launches are fast.
+2. **＋ Add Folder** → pick your master sample folder (it can be on
+   your external drive). Indexing runs once; later launches load the
+   cached library instantly.
+3. Press **SPIN** — 4 pads fill with harmonically matched samples.
+4. Press **Space** (or ▶ PLAY) to hear the loop. Try the chop buttons
+   (1/4, 1/2, 1/8, 1/16) and the **Change Tempo** / **Change Key &
+   Tempo** buttons.
+5. **Drag a pad into FL Studio** — drop it on a playlist track or a
+   sampler channel. It lands as a fresh tempo-synced WAV.
+6. **Export Combined Loop** writes one mixed loop WAV to your
+   `Documents\ChopDeck Exports` folder.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python` not recognized | Reinstall Python 3.11 with "Add python.exe to PATH" ticked |
+| `pip install` fails on pyrubberband | You are on Python 3.12+ — install Python **3.11** and use it. Or skip it: the app falls back to the Rubber Band CLI / librosa |
+| `rubberband` not recognized | Add its folder to PATH (step 2) and reopen PowerShell |
+| `ffmpeg` not recognized | `winget install Gyan.FFmpeg`, then reopen PowerShell |
+| Build fails in PyInstaller | Re-run `pip install -r requirements.txt` first, then `pyinstaller chopdeck.spec` again; paste the last 20 lines of the error to Spark |
+| App opens but SPIN says "No samples yet" | Click ＋ Add Folder and wait for indexing to finish |
+| Key looks wrong on a sample | Right-click it in the library list → Set key — pick the right one |
+| Drag into FL Studio does nothing | Drop onto a Playlist track or a Sampler/Channel rack slot; make sure the pad actually has a sample loaded (press SPIN first) |
+| Playback is silent | Check the Windows volume mixer for ChopDeck; check the pad is not muted |
+| First launch is slow | Normal — PyInstaller onedir unpacks on first run; later launches are fast |
+
+## Where things live
+
+- Library cache: `%APPDATA%\ChopDeck\library.db`
+- Exports: `Documents\ChopDeck Exports\`
+- Temp renders (previews / drags): a temp folder, cleaned up by Windows
+
+# -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller spec for ChopDeck.
+
+Build on Windows with:
+    pyinstaller chopdeck.spec
+
+The result lands in dist/ChopDeck/ChopDeck.exe (onedir) — see
+BUILD-GUIDE.md. Onefile is possible (set `onefile = True` below) but
+onedir starts faster and is easier to debug; the .exe still runs
+standalone because every dependency is bundled.
+"""
+
+import os
+
+block_cipher = None
+
+# librosa pulls in numba + scipy + a lot of data files; collect them all.
+# Hidden imports PyInstaller cannot see statically:
+hiddenimports = [
+    "librosa",
+    "numba",
+    "scipy",
+    "scipy.special",
+    "scipy.signal",
+    "soundfile",
+    "audioread",
+    "sklearn",
+    "sklearn.utils._cython_blas",
+    "sklearn.neighbors._partition_nodes",
+    "sklearn.neighbors._quad_tree",
+]
+
+a = Analysis(
+    ["main.py"],
+    pathex=[],
+    binaries=[],
+    datas=[],
+    hiddenimports=hiddenimports,
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=["tkinter", "matplotlib", "IPython", "jupyter"],
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="ChopDeck",
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=False,
+    console=False,  # windowed app — no console window on launch
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name="ChopDeck",
+)
+
+"""ChopDeck — entry point.
+
+Local sample-library harmonic randomizer, rhythmic chopper, and DAW
+drag-and-drop beat starter. Built with PySide6; all audio stays on
+your machine.
+"""
+
+import os
+import sys
+
+# Allow running from the source tree without installing the package.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
+def main() -> int:
+    from PySide6.QtWidgets import QApplication
+
+    from chopdeck.ui import MainWindow
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("ChopDeck")
+    app.setOrganizationName("CutItUpJRN")
+    window = MainWindow()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+# ChopDeck — Cut It Up JRN
+
+A standalone Windows desktop app: a **local sample-library harmonic
+randomizer, rhythmic chopper, and DAW drag-and-drop beat-starter**.
+
+Point it at your master sample folder. It indexes every WAV, MP3,
+FLAC, AIFF and OGG once (key, BPM, chord, duration — cached locally so
+the next launch is instant). Hit the big **SPIN** button and it deals
+you 4 samples that actually sound good together — same or neighbouring
+keys on the circle of fifths — chopped to your 1/4, 1/2, 1/8 or 1/16
+grid and synced to your tempo. Drag any pad straight into FL Studio
+(or any DAW) and it drops in as a fresh tempo-synced, key-matched WAV.
+
+> The name "ChopDeck" is a working title — rename it to whatever you
+> like. The branding in the app is CUT IT UP JRN.
+
+## What it does
+
+- **Library indexing** — recursive scan of a master folder; automatic
+  pitch / root-note / key / chord detection (librosa chroma) and BPM
+  detection; manual key override per sample (right-click a sample);
+  SQLite cache so folders index once and reload instantly; re-scan
+  only re-analyses new or changed files.
+- **Global bar** — BPM with numeric entry, tap tempo, and a **Change
+  Tempo** action that time-stretches all active slots; key/scale
+  selector with a **Change Key & Tempo** button that shifts the whole
+  4-slot arrangement together while keeping the harmony aligned;
+  chop-length buttons (1/4, 1/2, 1/8, 1/16) that set the exact slice
+  length relative to the BPM.
+- **4 sample pads** — waveform with chop markers, filename, key/chord
+  badge, lock (hold a sample while spinning the other 3), semitone
+  shift (±12) and octave buttons, mute/solo, volume, big trigger.
+  Per-pad chop override (or follow the global chop).
+- **Spin** — one click deals 4 new harmonically compatible samples,
+  chopped and tempo-synced. Locked pads are never re-rolled.
+- **Drag-and-drop to your DAW** — drag any pad onto a playlist,
+  arrangement, or sampler track: the app renders a fresh WAV for that
+  pad (tempo-synced, key-matched, chopped) and hands the DAW the file.
+- **Transport** — Play / Stop / Loop / metronome, all synced to the
+  global BPM.
+- **Export** — per-pad WAV export (via drag, or the file lands in your
+  ChopDeck Exports folder) and a combined loop export that mixes all
+  4 pads into one loop WAV.
+- **Shortcuts** — Space: play/stop · R or Enter: spin 4 · 1–4: trigger pads.
+
+## Stretch engine
+
+Time-stretch and pitch-shift use the best engine available on your
+machine, in this order:
+
+1. **Rubber Band CLI** (`rubberband` on PATH) — cleanest quality.
+2. **pyrubberband** — same engine, Python wrapper.
+3. **librosa phase vocoder** — built-in fallback, always available.
+
+The status line in the app tells you which engine is active.
+
+## Running from source
+
+```
+pip install -r requirements.txt
+python main.py
+```
+
+See **BUILD-GUIDE.md** for the full Windows setup and for building
+the ready-to-run `.exe` with PyInstaller.
+
+## Honest limits
+
+- This is source code + a build guide. The `.exe` is built on your
+  Windows laptop with one command (`pyinstaller chopdeck.spec`) —
+  PyInstaller cannot cross-compile a Windows `.exe` from anywhere else.
+- Drag-and-drop into a real DAW and pitch/time-stretch quality by ear
+  were not tested here — try it on your machine and report how it
+  sounds.
+- Key/BPM detection is estimation (chroma + beat tracking). Loops
+  with no clear tonal centre may come back with a low-confidence key
+  or none at all — use the right-click key override when it guesses
+  wrong.
+- The library starts empty. Only your own local samples are ever used.
+
+## Files
+
+- `main.py` — entry point
+- `chopdeck/` — app package
+  - `analysis.py` — key / BPM / chord detection
+  - `library.py` — folder scan + SQLite cache
+  - `engine.py` — audio load, stretch/pitch, mixing, metronome
+  - `chopper.py` — chop math, rendering, harmonic spin
+  - `export.py` — per-pad + combined loop WAV export
+  - `ui/` — main window, pad widget, waveform widget
+- `requirements.txt` — pinned Python dependencies
+- `chopdeck.spec` — PyInstaller build spec
+- `BUILD-GUIDE.md` — Windows install / build / run steps
+
+# ChopDeck — Python dependencies (Windows, Python 3.11+)
+# Install:  pip install -r requirements.txt
+
+PySide6==6.8.1.1
+numpy==1.26.4
+scipy==1.13.1
+librosa==0.10.2.post1
+soundfile==0.12.1
+audioread==3.0.1
+
+# Optional: pyrubberband wraps the Rubber Band CLI for the cleanest
+# time-stretch / pitch-shift. The app works without it (it falls back
+# to the `rubberband` CLI directly, then to librosa's phase vocoder).
+# NOTE: pyrubberband 0.3.0 does not install on Python 3.12+ (it uses
+# the removed `imp` module). It installs fine on Python 3.11, which
+# is the version this project targets. If you are on 3.12+, skip it —
+# just install the Rubber Band CLI binary instead (see BUILD-GUIDE.md).
+pyrubberband==0.3.0; python_version < "3.12"
+
+# Build-time only (not needed to run from source):
+PyInstaller==6.10.0
