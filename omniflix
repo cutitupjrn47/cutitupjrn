@@ -1,0 +1,372 @@
+# Cut It Up Sampler VST — Windows Build Guide
+
+Build the plugin on your laptop (Windows 10/11, 64-bit), then load it in
+FL Studio. Everything below runs on your machine — nothing here can be
+built from the cloud, and compiling + testing in FL Studio is your step.
+
+Time: the installs are quick (10–20 minutes); the plugin build itself
+takes a few minutes.
+
+---
+
+## 1. Install the tools
+
+**Visual Studio 2022 Community** (free) — download the installer from
+https://visualstudio.microsoft.com/downloads/ and, on the Workloads
+screen, tick **Desktop development with C++**. That gives you the MSVC
+compiler, the Windows SDK, and CMake support. (Do not tick anything
+else you don't need.)
+
+**Git, CMake, Ninja** — open PowerShell and run:
+
+```powershell
+winget install Git.Git
+winget install Kitware.CMake
+winget install Ninja-build.Ninja
+```
+
+Close and reopen PowerShell afterwards so the new tools are on your
+PATH. Check them:
+
+```powershell
+git --version
+cmake --version
+ninja --version
+```
+
+## 2. Get JUCE
+
+JUCE 8 is the UI/audio framework the plugin is built on. Either clone it
+once and reuse it, or let CMake download it automatically (step 4).
+
+```powershell
+mkdir C:\dev
+cd C:\dev
+git clone --depth 1 --branch 8.0.8 https://github.com/juce-framework/JUCE.git
+```
+
+If that tag ever fails, `git clone --depth 1 https://github.com/juce-framework/JUCE.git`
+(master) works too — but the pinned 8.0.8 tag is the one this project
+was written and tested against.
+
+## 3. Get the plugin source
+
+Unzip `sampler-vst-source.zip` somewhere, e.g. `C:\dev\sampler-vst`.
+You should see `CMakeLists.txt`, `README.md`, this guide, and the
+`Source/` and `Tests/` folders.
+
+## 4. Build the plugin
+
+```powershell
+cd C:\dev\sampler-vst
+cmake -S . -B build -DJUCE_DIR=C:\dev\JUCE -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+```
+
+If you skipped step 2, leave out `-DJUCE_DIR=...` and CMake downloads
+JUCE 8.0.8 itself (needs internet).
+
+The built plugin lands in:
+
+```
+build\SamplerVST_artefacts\Release\VST3\Cut It Up Sampler.vst3
+build\SamplerVST_artefacts\Release\Standalone\Cut It Up Sampler.exe
+```
+
+The Standalone `.exe` runs on its own for a quick test without FL Studio.
+
+## 5. Load it in FL Studio
+
+**No admin rights needed** — do not copy anything into Program Files.
+Instead, point FL Studio at the build folder:
+
+1. In FL Studio: **Options → Manage plugins**.
+2. Under **Plugin search paths**, click the folder icon and add:
+   `C:\dev\sampler-vst\build\SamplerVST_artefacts\Release\VST3`
+3. Tick **Verify plugins** and click **Find plugins** (or **Scan**).
+4. Search for **Cut It Up Sampler** — it shows up as a synth under the
+   manufacturer name "Cut It Up JRN".
+5. Drag it onto a channel.
+
+(If you'd rather use the standard location, copy
+`Cut It Up Sampler.vst3` into `C:\Program Files\Common Files\VST3` —
+that one needs admin. Run File Explorer as administrator, or copy from
+an admin PowerShell.)
+
+## 6. First-run checklist
+
+1. Open the plugin. Click **Choose sample folder** and point it at a
+   folder of your own samples (WAV / MP3 / AIFF / FLAC / OGG). It scans
+   subfolders too.
+2. Hit **Deal: Surprise me** — 8 pads fill up. Click a pad to hear it.
+3. Lock a pad (Shift-click it, or the Lock toggle), hit **Re-roll** —
+   the locked pad keeps its sample.
+4. Pick a pad, hit **Swap for similar** — it swaps in the closest match
+   by BPM, key and type.
+5. Switch the play mode to **Chromatic** and play the on-screen keyboard
+   (or your MIDI keyboard, C4 is the root) — one sample pitched across
+   the keys. Switch to **Slice** — the sample is chopped across the pads.
+6. Turn the sequencer **Play** on, tap some steps in the grid, and hit
+   **Export WAV** or **Export MIDI** to get the pattern out.
+7. **Save preset** stores the whole setup (pads, locks, FX, sequencer,
+   keyboard zones) under a name; it reloads from the preset list.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `cmake` can't find JUCE | Pass `-DJUCE_DIR=C:\dev\JUCE` (or let CMake download it — needs internet) |
+| `ninja` not found / build tool errors | Reopen PowerShell after the winget installs; check `ninja --version`. Or build with Visual Studio directly: `cmake -S . -B build -DJUCE_DIR=C:\dev\JUCE` then open `build\SamplerVST.sln` in Visual Studio and build Release. |
+| Plugin doesn't show in FL Studio | Check the search path points at the `VST3` folder (not the `build` folder); re-scan with **Verify plugins** on; make sure it's the 64-bit build |
+| No sound from a pad | Check the pad actually has a sample (Deal first, or load one from the library list); check the FL mixer channel isn't muted |
+| Deal finds nothing | The library folder may be empty or contain files the scanner skips — it reads WAV/MP3/AIFF/FLAC/OGG only. Use **Rescan** after adding files. |
+| Sequencer sounds off-beat | Check the Division (1/4, 1/8, 1/16) and the host tempo — the sequencer follows FL Studio's tempo when the transport is running |
+| Build errors mentioning a missing file | Send the exact error message back — the fix usually takes one line |
+
+## What the plugin does NOT do
+
+- It ships **no samples** and downloads none. Everything it plays comes
+  from folders you point it at.
+- Swap-for-similar matches on BPM, key and type only. It is not a
+  trained model and it does not analyse audio.
+- There is no AI in this plugin (unlike the EtherFlipBoy VST, which uses
+  audio.cpp for its local AI engine — that is a different project).
+
+cmake_minimum_required(VERSION 3.22)
+project(SamplerVST VERSION 1.0.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# JUCE location: pass -DJUCE_DIR=/path/to/JUCE to use a local checkout,
+# otherwise CMake downloads JUCE 8.0.8 automatically (needs internet).
+if (DEFINED JUCE_DIR)
+    add_subdirectory(${JUCE_DIR} JUCE)
+else()
+    include(FetchContent)
+    FetchContent_Declare(
+        JUCE
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.8
+    )
+    FetchContent_MakeAvailable(JUCE)
+endif()
+
+juce_add_plugin(SamplerVST
+    VERSION 1.0.0
+    COMPANY_NAME "Cut It Up JRN"
+    PLUGIN_MANUFACTURER_CODE CUTJ
+    PLUGIN_CODE SMPL
+    FORMATS VST3 Standalone
+    PRODUCT_NAME "Cut It Up Sampler"
+    BUNDLE_ID "com.cutitupjrn.samplervst"
+    DESCRIPTION "8-pad sampler modelled on the Cut It Up JRN Sample Library Browser"
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT TRUE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Instrument Sampler
+)
+
+target_sources(SamplerVST PRIVATE
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp
+    Source/Library/SampleLibrary.cpp
+    Source/Deck/Deck.cpp
+    Source/Deck/Effects.cpp
+    Source/Sequencer/StepSequencer.cpp
+    Source/Presets/PresetManager.cpp
+    Source/Util/WavFile.cpp
+)
+
+target_include_directories(SamplerVST PRIVATE Source)
+
+target_compile_definitions(SamplerVST PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+)
+
+target_link_libraries(SamplerVST PRIVATE
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_audio_formats
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_dsp
+    juce::juce_events
+    juce::juce_graphics
+    juce::juce_gui_basics
+)
+
+# ---------------------------------------------------------------------------
+# Headless smoke test (Linux verification only; not part of the plugin).
+# Enable with: cmake -DSAMPLER_VST_BUILD_TESTS=ON
+# ---------------------------------------------------------------------------
+option(SAMPLER_VST_BUILD_TESTS "Build the headless smoke test" OFF)
+
+if (SAMPLER_VST_BUILD_TESTS)
+    add_executable(SamplerVSTTest
+        Tests/SmokeTest.cpp
+        Tests/EditorStub.cpp
+        Source/PluginProcessor.cpp
+        Source/Library/SampleLibrary.cpp
+        Source/Deck/Deck.cpp
+        Source/Deck/Effects.cpp
+        Source/Sequencer/StepSequencer.cpp
+        Source/Presets/PresetManager.cpp
+        Source/Util/WavFile.cpp
+    )
+
+    # The test never creates an editor window; createEditor() lives in
+    # PluginEditor.cpp, which the test deliberately does NOT compile, so
+    # the test binary has no GUI translation units in it.
+    target_include_directories(SamplerVSTTest PRIVATE Source)
+
+    target_compile_definitions(SamplerVSTTest PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        SAMPLER_VST_TEST=1
+    )
+
+    target_link_libraries(SamplerVSTTest PRIVATE
+        juce::juce_audio_basics
+        juce::juce_audio_formats
+        juce::juce_audio_processors
+        juce::juce_core
+        juce::juce_data_structures
+        juce::juce_dsp
+        juce::juce_events
+        juce::juce_graphics
+        juce::juce_gui_basics
+    )
+
+    # Editor smoke test: opens the REAL editor in a window under Xvfb.
+    # Used to verify the editor constructs and paints without crashing.
+    add_executable(SamplerVSTEditorTest
+        Tests/EditorSmokeTest.cpp
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp
+        Source/Library/SampleLibrary.cpp
+        Source/Deck/Deck.cpp
+        Source/Deck/Effects.cpp
+        Source/Sequencer/StepSequencer.cpp
+        Source/Presets/PresetManager.cpp
+        Source/Util/WavFile.cpp
+    )
+
+    target_include_directories(SamplerVSTEditorTest PRIVATE Source)
+
+    target_compile_definitions(SamplerVSTEditorTest PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+    )
+
+    target_link_libraries(SamplerVSTEditorTest PRIVATE
+        juce::juce_audio_basics
+        juce::juce_audio_devices
+        juce::juce_audio_formats
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+        juce::juce_core
+        juce::juce_data_structures
+        juce::juce_dsp
+        juce::juce_events
+        juce::juce_graphics
+        juce::juce_gui_basics
+    )
+endif()
+
+# Cut It Up Sampler — VST3 Plugin Source
+
+An 8-pad sampler plugin for FL Studio, modelled on the Cut It Up JRN
+Sample Library Browser web tool. It works only with **your own local
+samples**: point it at a folder on your machine and it scans it. It ships
+no samples, downloads no samples, and has no AI in it.
+
+## What it does
+
+- **Library** — recursively scans a folder you pick for WAV / MP3 / AIFF /
+  FLAC / OGG. Each sample gets a name, BPM (read from the filename when
+  it is there, e.g. `kick_140bpm.wav`), key (same), type (loop, one-shot,
+  drum, melody, bass, vocal, fx), duration and tags. Search by name/tag,
+  filter by type, favourites-only filter. Favourites persist.
+- **Deal** — deals 8 pads in one click. **Surprise me** is fully random.
+  **Tailored** deals only from the type picked in the library filter.
+  A deal prefers samples that share a key and sit near the session tempo.
+  Locked pads are never re-dealt.
+- **Per-pad lock / auto-lock** — lock a pad and Deal, re-roll and
+  swap-for-similar all leave it alone. (Auto-lock: lock pads as you go;
+  the deal respects every lock.)
+- **Dice re-roll** — re-deals only the unlocked pads.
+- **Swap for similar** — replaces a pad's sample with the closest other
+  sample in the library. Similarity is matched on **BPM, key and type
+  only** — there is no trained model and no audio analysis behind it.
+  The code says so in `Source/Library/SampleLibrary.cpp`
+  (`similarityScore`).
+- **Transpose** — per pad, -12 to +12 semitones.
+- **Six effects per pad** — filter (low-pass), drive, chorus, delay,
+  reverb, compressor — plus a main chain (master gain, master filter,
+  limiter).
+- **Waveform trim editor** — trim start/end per pad, shown on the
+  selected pad's waveform.
+- **Play modes** — As-is (each pad plays its own sample), Chromatic
+  (every pad plays the source sample, +1 semitone per pad, C4 is the
+  root), Slice (the 8 pads play 8 equal slices of the source sample).
+- **On-screen keyboard with zone designer** — play the pads from the
+  keyboard; each pad has an editable MIDI note zone.
+- **Step sequencer** — 8–32 steps, 1/4 / 1/8 / 1/16 divisions, swing,
+  random patterns, and MIDI + WAV export of the pattern.
+- **Presets** — whole-setup presets (deck, locks, effects, sequencer,
+  keyboard layout) saved to disk, plus **undo / redo** over whole-setup
+  snapshots.
+
+## Status — read this before building
+
+- The source was **configured and built in full on Linux** here (JUCE
+  8.0.8, g++ 13, CMake 3.28): the VST3 bundle and the Standalone app
+  both build clean, and a headless smoke test of the real processor
+  passed (library scan, Deal, locks, re-roll, swap-for-similar, all
+  three play modes, all six FX at once, sequencer render, MIDI + WAV
+  export, state save/restore, undo/redo, presets). See `Tests/`.
+- **Not verified:** the Windows build (Visual Studio 2022), loading the
+  plugin in FL Studio, and the editor GUI in a real host. Those steps
+  are yours — `BUILD-GUIDE.md` walks through them. If the Windows build
+  throws an error, send the exact message back and it can be fixed from
+  there.
+
+## Files
+
+- `CMakeLists.txt` — build definition (JUCE via `-DJUCE_DIR=` or
+  automatic download of 8.0.8).
+- `Source/PluginProcessor.{h,cpp}` — the plugin: audio, MIDI, state,
+  undo/redo, presets, exports.
+- `Source/PluginEditor.{h,cpp}` — the gunmetal / alien-core green UI.
+- `Source/Library/` — folder scan, filename BPM/key/type parsing,
+  search/filter, favourites, similarity scoring.
+- `Source/Deck/` — 8 pads, Deal, re-roll, swap-for-similar, transpose,
+  play modes, keyboard zones, per-pad FX chains (`Effects.*`).
+- `Source/Sequencer/` — step sequencer, swing, random patterns, offline
+  pattern render.
+- `Source/Presets/` — preset save/load/delete.
+- `Source/Util/` — WAV writer + Standard MIDI File writer.
+- `Tests/` — headless smoke test (`SmokeTest.cpp`, `EditorStub.cpp`).
+  Build it with `-DSAMPLER_VST_BUILD_TESTS=ON`.
+
+## Build (short version)
+
+```powershell
+# Windows, PowerShell — full steps in BUILD-GUIDE.md
+git clone --depth 1 --branch 8.0.8 https://github.com/juce-framework/JUCE.git C:\dev\JUCE
+cd C:\dev\sampler-vst
+cmake -S . -B build -DJUCE_DIR=C:\dev\JUCE -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+```
+
+The plugin lands in
+`build\SamplerVST_artefacts\Release\VST3\Cut It Up Sampler.vst3`.
